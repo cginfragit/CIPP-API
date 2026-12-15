@@ -1,0 +1,27 @@
+# Nightly sync from the official CIPP repo. The push it makes runs the
+# existing deploy workflow. It uses a personal access token (repo secret
+# UPSTREAM_SYNC_TOKEN) because pushes made with GITHUB_TOKEN don't start
+# other workflows and can't change files under .github/workflows.
+# A failed run emails the account that owns this schedule (cginfragit).
+name: Sync from upstream CIPP
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC = 03:00 SAST
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream into the default branch
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          branch=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          echo "Syncing $GITHUB_REPOSITORY ($branch) from its upstream"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch="$branch" \
+            --jq '"result: \(.merge_type) - \(.message)"'
